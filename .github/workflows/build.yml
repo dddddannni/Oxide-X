@@ -1,0 +1,111 @@
+name: Build Oxide X APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Create Android project
+        run: |
+          mkdir -p app/src/main/java/com/oxide/x
+          mkdir -p app/src/main
+
+          echo "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = 'OxideX'
+          include ':app'" > settings.gradle
+
+          echo "plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }" > build.gradle
+
+          echo "plugins { id 'com.android.application' }
+          android {
+              namespace 'com.oxide.x'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.oxide.x'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }" > app/build.gradle
+
+          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="Oxide X">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>' > app/src/main/AndroidManifest.xml
+
+          cat > app/src/main/java/com/oxide/x/MainActivity.java <<'EOF'
+          package com.oxide.x;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.graphics.Color;
+          import android.view.Gravity;
+          import android.widget.*;
+
+          public class MainActivity extends Activity {
+            public void onCreate(Bundle b) {
+              super.onCreate(b);
+              LinearLayout layout = new LinearLayout(this);
+              layout.setOrientation(1);
+              layout.setPadding(28, 40, 28, 28);
+              layout.setBackgroundColor(Color.rgb(12,12,16));
+
+              TextView title = new TextView(this);
+              title.setText("OXIDE X");
+              title.setTextSize(34);
+              title.setTextColor(Color.RED);
+              title.setGravity(Gravity.CENTER);
+              layout.addView(title);
+
+              TextView subtitle = new TextView(this);
+              subtitle.setText("ANDROID COMPANION");
+              subtitle.setTextColor(Color.WHITE);
+              subtitle.setGravity(Gravity.CENTER);
+              layout.addView(subtitle);
+
+              String[] options = {"HUD", "Crosshair", "Performance", "Custom profile"};
+              for (String option : options) {
+                Switch s = new Switch(this);
+                s.setText(option);
+                s.setTextColor(Color.WHITE);
+                s.setPadding(8,24,8,24);
+                layout.addView(s);
+              }
+
+              setContentView(layout);
+            }
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Oxide-X-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
